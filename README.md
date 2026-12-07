@@ -83,5 +83,19 @@ server/catalog.js    stock-aware catalog, map positions, the AI's tools
 server/db.js         SQLite schema + first-run seed
 server/stock.js      CSV stock import
 public/              the app (3D finder, map editor, assistant widget, photos, 3D textures)
+public/js/guitar3d.js  3D guitar models built from each photo's outline
+public/tex-hd/       HD photos shown when a guitar is selected (built by scripts/build-hd-textures.py)
 data/catalog.json    products (seed)
 ```
+
+## HD guitar photos
+
+When a customer selects a guitar, the map shows its photo in high resolution (`public/tex-hd/`, about 1500 px tall) instead of the 512 px texture. To rebuild them, for example after adding products (needs Python with Pillow and numpy):
+
+```
+python -P scripts/build-hd-textures.py            # all items; only missing photos are downloaded
+python -P scripts/build-hd-textures.py --only ID,ID
+```
+
+It downloads each product's main photo from the shop's CDN into `data/hd-src/` (cache, not deployed), crops it to the same box as the 512 px texture, checks the match, and writes `public/tex-hd/<id>.jpg` and `index.json`. Items whose photo does not match are listed and keep the 512 px texture.
+

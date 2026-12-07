@@ -263,9 +263,17 @@ SM.Guitar3D=function(renderer){
       geo=new THREE.ShapeGeometry(s);const P=geo.attributes.position,U=geo.attributes.uv;for(let i=0;i<P.count;i++)U.setXY(i,(P.getX(i)+W/2)/W,P.getY(i)/L)}
     else{geo=new THREE.PlaneGeometry(W,L);geo.translate(0,L/2,0)}
     const mat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});
-    const tk='tex/'+encodeURIComponent(it.id)+'.jpg',apply=x=>{mat.map=x;mat.needsUpdate=true};
+    const tk='tex/'+encodeURIComponent(it.id)+'.jpg',apply=x=>{if(mat.map&&mat.map.userData.hd&&!x.userData.hd)return;mat.map=x;mat.needsUpdate=true};
     if(texCache[tk])apply(texCache[tk]);else texLoader.load(tk,x=>{x.anisotropy=maxAniso;texCache[tk]=x;apply(x)});
-    const m=new THREE.Mesh(geo,mat);m.position.z=t.D/2+.03;m.renderOrder=5;m.visible=false;return m}
+    const m=new THREE.Mesh(geo,mat);m.userData.hd=()=>hd(it.id,apply);m.position.z=t.D/2+.03;m.renderOrder=5;m.visible=false;return m}
+  /* HD photo (public/tex-hd, built by scripts/build-hd-textures.py), loaded only for the selected guitar.
+     Same crop as the 512 px texture, so it drops onto the same outline. The 8 most recent stay in memory. */
+  let hdIds=null;const hdCache=new Map();
+  const hdReady=fetch('tex-hd/index.json').then(r=>r.ok?r.json():[]).then(a=>{hdIds=new Set(a.map(String))}).catch(()=>{hdIds=new Set()});
+  function hd(id,apply){id=String(id);hdReady.then(()=>{if(!hdIds.has(id))return;const c=hdCache.get(id);
+    if(c){hdCache.delete(id);hdCache.set(id,c);apply(c);return}
+    texLoader.load('tex-hd/'+encodeURIComponent(id)+'.jpg',x=>{x.anisotropy=maxAniso;x.userData.hd=true;hdCache.set(id,x);
+      while(hdCache.size>8){const[k,v]=hdCache.entries().next().value;hdCache.delete(k);v.dispose()}apply(x)})})}
   return{make,update,reset,photo,EM,size:type=>(T[type]||T.electric).L}};
 SM.Guitar3D.analyse=analyse;
 })();

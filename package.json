@@ -7,6 +7,9 @@
     "start": "node --env-file-if-exists=.env server/index.js",
     "dev": "node --env-file-if-exists=.env --watch server/index.js",
     "import-stock": "node scripts/import-stock.js",
+    "import-cables": "node scripts/import-site.js cables",
+    "import-amps": "node scripts/import-site.js amps",
+    "import-keyboards": "node scripts/import-site.js keyboards",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {

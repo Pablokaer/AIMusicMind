@@ -4,7 +4,7 @@
 const SM = window.SM = {};
 
 SM.KINDS = {
-  guitars:     {label:'Guitars',      color:'#e0461a'},
+  guitars:     {label:'Guitars',      color:'#d90e25'},
   cables:      {label:'Cables',       color:'#2bb3a3'},
   accessories: {label:'Accessories',  color:'#7d3cc8'},
   pedals:      {label:'Pedals',       color:'#d4a017'},
@@ -68,7 +68,7 @@ SM.defaultLayout = function(){
         [sec('guitars',0,14/26,14,1,'electro'),sec('guitars',14/26,1,12,1,'electric')],[],
         [sec('guitars',0,1,26,1,'electric')])},
       {id:'d3',name:'Centre island, right face',host:'f:f1:1',t0:.03,t1:.97,levels:levels(
-        [sec('accessories',0,1,18,2)],[sec('cables',0,1,24,3)],
+        [sec('cables',0,1,24,4,'any','Cables')],[],
         [sec('guitars',0,16/26,16,1,'electric'),sec('guitars',16/26,1,10,1,'bass')])},
       {id:'d4',name:'Right wall',host:'o:v4',t0:.05,t1:.656,levels:levels(
         [sec('guitars',0,1,22,1,'electro')],[sec('guitars',0,1,22,1,'acoustic')],

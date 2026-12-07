@@ -3,6 +3,7 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 import { timingSafeEqual } from 'node:crypto';
 import { resolve } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
 import { q } from './db.js';
 import { catalog, invalidate, publicItem, runTool } from './catalog.js';
 import { chat, createVoiceSession, cfg } from './ai.js';
@@ -42,6 +43,19 @@ app.get('/api/health', (req, res) => {
   const on = !cfg.mock && aiEnabled();
   res.json({ ok: true, ai: cfg.mock ? 'demo' : on ? 'openai' : 'off', textModel: cfg.textModel, voiceModel: cfg.voiceModel, voice: on });
 });
+// Shelf products from musicminds.ie (npm run import-cables / import-amps), shown on the map's cable and amp sections.
+const shelf = {};
+function shelfItems(kind) {
+  const file = resolve(import.meta.dirname, `../data/${kind}.json`), c = shelf[kind] || (shelf[kind] = { t: 0, items: [] });
+  try { const t = statSync(file).mtimeMs; if (t !== c.t) Object.assign(c, { t, items: JSON.parse(readFileSync(file, 'utf8')).items || [] }); }
+  catch { Object.assign(c, { t: 0, items: [] }); }
+  return c.items;
+}
+app.get('/api/shelf/:kind', (req, res) => {
+  if (!['cables', 'amps', 'keyboards'].includes(req.params.kind)) return res.status(404).json({ error: 'Unknown list.' });
+  res.set('Cache-Control', 'public, max-age=60').json({ items: shelfItems(req.params.kind) });
+});
+app.get('/api/cables', (req, res) => res.set('Cache-Control', 'public, max-age=60').json({ items: shelfItems('cables') }));
 app.get('/api/catalog', (req, res) => {
   const c = catalog();
   res.set('Cache-Control', 'public, max-age=30').json({ items: c.avail.map(publicItem), map: { id: c.map.id, name: c.map.name } });
@@ -140,6 +154,9 @@ app.put('/api/staff/details/:id', staff, (req, res) => {
 app.get('/api/stock', staff, (req, res) => res.json({ items: catalog().all.map(p => ({ id: p.id, title: p.title, instore: p.instore, instorage: p.instorage })) }));
 
 /* ---------- static ---------- */
-app.use(express.static(resolve('public'), { maxAge: '1h', setHeaders: (res, p) => { if (/\/(tex|img)\//.test(p)) res.set('Cache-Control', 'public, max-age=604800, immutable'); } }));
+app.use(express.static(resolve('public'), { maxAge: '1h', setHeaders: (res, p) => {
+  if (/[\\/](tex|img)[\\/]/.test(p)) res.set('Cache-Control', 'public, max-age=604800, immutable');
+  else if (/\.(html|js|css|json)$/.test(p)) res.set('Cache-Control', 'no-cache'); // revalidate (ETag) so an update never mixes old and new scripts
+} }));
 
 app.listen(PORT, () => console.log(`Store assistant on http://localhost:${PORT}  (AI: ${cfg.mock ? 'demo mode, no OpenAI key' : cfg.textModel + ' + ' + cfg.voiceModel})`));
