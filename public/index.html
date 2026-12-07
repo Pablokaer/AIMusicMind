@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guitar Store Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical shop-floor tool, warm and quick to scan
+   IDEA: the shop's own wayfinding signage, plus a planner's drafting table for the next store
+   PICTURE: the live 3D shop floor; in the editor, the floor plan and the wall elevation
+   COLOUR and TYPE: sunburst orange-red accent on white / charcoal; Barlow Condensed signage + Inter
+   LAYOUT: top bar with two views; finder = sidebar + map; editor = inspector + plan over elevation */
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ee,#111113);--panel:light-dark(#fff,#1a1a1e);--ink:light-dark(#17171b,#ecebe7);--mute:light-dark(#66656c,#a09fa6);--line:light-dark(#e4e1db,#2d2d34);--hov:light-dark(#f4f1ec,#24242a);--acc:#e0461a;--scene:light-dark(#e9e5de,#18181c);--top:52px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h1,h2,h3,.sign{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;letter-spacing:.01em}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.topbar{height:var(--top);display:flex;align-items:center;gap:16px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:22px;white-space:nowrap}
+.tabs{display:flex;gap:4px;height:100%}
+.tabs button{border:0;background:none;padding:0 14px;font-weight:600;font-size:14px;cursor:pointer;color:var(--mute);border-bottom:3px solid transparent;min-height:44px}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--acc)}
+.live{margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:600px){.brand{display:none}.live{display:none}.tabs button{padding:0 10px}}
+</style>
+<header class="topbar">
+  <span class="brand">Find it in store</span>
+  <nav class="tabs" aria-label="Views"><button data-view="finder" class="on">Find in store</button><button data-view="editor" id="tabEditor" hidden>Map editor</button></nav>
+  <span class="live" id="liveName"></span>
+</header>
+
+<style>
+.app{display:grid;height:calc(100vh - var(--top));height:calc(100dvh - var(--top));grid-template-columns:minmax(300px,360px) 1fr;grid-template-rows:auto auto 1fr;grid-template-areas:"head map" "srch map" "nav map"}
+.head{grid-area:head;padding:16px 20px 8px;background:var(--panel);border-right:1px solid var(--line)}
+.head h1{margin:0;font-size:32px;line-height:1.05}
+.head p{margin:4px 0 0;color:var(--mute);font-size:13px}
+.srch{grid-area:srch;padding:4px 20px 14px;background:var(--panel);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.sbox{position:relative;display:block}
+.sbox input{width:100%;height:46px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);padding:0 40px;font-size:16px}
+.sbox input:focus{border-color:var(--acc);outline:none}
+.sbox svg{position:absolute;left:12px;top:13px;width:20px;height:20px;stroke:var(--mute)}
+.sbox .x{position:absolute;right:4px;top:3px;width:40px;height:40px;border:0;background:none;cursor:pointer;color:var(--mute);font-size:20px;display:none}
+.nav{grid-area:nav;overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);padding:6px 0 24px}
+.crumb{display:flex;align-items:center;gap:6px;width:100%;border:0;background:none;padding:10px 20px;color:var(--acc);font-weight:600;cursor:pointer;text-align:left;min-height:44px}
+.nav h2{font-size:26px;margin:2px 20px 8px;line-height:1.1}
+.sec{font-size:13px;color:var(--mute);margin:16px 20px 4px}
+.cat{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:0 20px;min-height:52px;cursor:pointer;text-align:left;font-weight:500}
+.cat:hover,.it:hover{background:var(--hov)}
+.cat span{color:var(--mute);font-size:13px;display:flex;gap:10px;align-items:center;flex:none}
+.cat span::after{content:"›";font-size:22px;line-height:1;color:var(--ink)}
+.it{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;width:100%;border:0;border-bottom:1px solid var(--line);background:none;padding:9px 20px;min-height:56px;cursor:pointer;text-align:left}
+.it.on{background:color-mix(in srgb,var(--acc) 12%,transparent);box-shadow:inset 3px 0 0 var(--acc)}
+.th{width:48px;height:48px;border-radius:8px;background:#fff;object-fit:contain;border:1px solid var(--line)}
+.nm b{font-weight:500;font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nm small{color:var(--mute);font-size:13px}
+.loc{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:17px;white-space:nowrap;color:var(--acc)}
+.loc.off{color:var(--mute);font-size:14px}
+.empty{padding:20px;color:var(--mute)}
+.note{margin:18px 20px 0;font-size:13px;color:var(--mute)}.note a{color:inherit}
+</style>
+<div class="app" id="finderView">
+  <div class="head"><h1>What are you looking for?</h1><p>Search, browse, or ask our assistant. The map lights up exactly where it hangs.</p></div>
+  <div class="srch"><label class="sbox"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Search model, brand or colour" autocomplete="off" aria-label="Search guitars">
+    <button class="x" id="qx" aria-label="Clear search">×</button></label></div>
+  <nav class="nav" id="nav" aria-label="Categories"></nav>
+<style>
+.map{grid-area:map;position:relative;background:var(--scene);overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.tools{position:absolute;top:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tools button,.legend button,.pbar button{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.tools button.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.legend{position:absolute;top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:55%}
+.legend button{font-family:"Barlow Condensed",sans-serif;font-size:16px}
+.pbar{position:absolute;top:62px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--panel);border-radius:10px;padding:6px 6px 6px 14px;display:flex;gap:8px;align-items:center;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.2);max-width:calc(100% - 24px)}
+.pbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbar button{min-height:34px;color:var(--ink);white-space:nowrap;flex:none}
+.card{position:absolute;left:12px;bottom:12px;width:min(460px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:16px 18px;display:none}
+.card.show{display:block;animation:up .35s ease-out}
+@keyframes up{from{transform:translateY(12px);opacity:0}}
+.card .where{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:32px;line-height:1.05;color:var(--acc);padding-right:30px}
+.card .row{color:var(--mute);font-size:13px;margin:4px 0 10px}
+.card .mdl{font-weight:600;font-size:17px;line-height:1.3}
+.card .meta{color:var(--mute);font-size:13px;margin-top:2px}
+.card .in{display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:start}
+.card .ph{width:120px;height:150px;background:#fff;border-radius:10px;border:1px solid var(--line);object-fit:contain;display:block}
+.card .lnk{display:inline-flex;align-items:center;min-height:40px;margin-top:6px;color:var(--acc);font-weight:600;font-size:14px}
+.card .badge{display:inline-block;margin-top:8px;font-size:12px;color:var(--mute)}
+.card .cx{position:absolute;top:6px;right:6px;width:40px;height:40px;border:0;background:none;font-size:22px;cursor:pointer;color:var(--mute)}
+.gpop{position:absolute;left:0;top:0;width:min(300px,calc(100% - 16px));padding:14px 16px 16px;border-radius:14px;background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.22);opacity:0;pointer-events:none;transition:opacity .45s ease .55s;visibility:hidden}
+.gpop.show{opacity:1;pointer-events:auto}
+.gpop .where{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:26px;line-height:1.05;color:var(--acc);padding-right:30px}
+.gpop .row{color:var(--mute);font-size:12.5px;margin:4px 0 10px}
+.gpop .mdl{font-weight:600;font-size:16px;line-height:1.3}
+.gpop .meta{color:var(--mute);font-size:13px;margin-top:2px}
+.gpop .gbtn{display:inline-flex;align-items:center;gap:6px;min-height:42px;margin-top:12px;padding:0 18px;border-radius:999px;background:var(--acc);color:#fff;font-weight:700;font-size:14px;text-decoration:none;box-shadow:0 6px 18px rgba(224,70,26,.35);transition:transform .15s}
+.gpop .gbtn:hover{transform:translateY(-1px)}
+.gpop .cx{position:absolute;top:4px;right:4px;width:38px;height:38px;border:0;background:none;font-size:22px;cursor:pointer;color:var(--mute)}
+.gpop .price{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:40px;line-height:1;margin-top:8px;color:var(--ink);letter-spacing:.3px}
+.gpop.compact{width:min(54%,210px);padding:10px 12px 12px;border-radius:12px}
+.gpop.compact .where{font-size:19px;padding-right:22px}
+.gpop.compact .row{font-size:11px;margin:2px 0 6px}
+.gpop.compact .mdl{font-size:13px}
+.gpop.compact .meta{font-size:11.5px}
+.gpop.compact .price{font-size:30px;margin-top:6px}
+.gpop.compact .gbtn{min-height:38px;margin-top:8px;padding:0 13px;font-size:12.5px}
+.gpop.compact .cx{width:32px;height:32px;top:2px;right:2px;font-size:19px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--panel);font-size:12px;padding:4px 8px;border-radius:6px;white-space:nowrap;display:none;transform:translate(-50%,-140%)}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px;text-align:center;padding:20px}
+@media(max-width:760px){
+  body{overflow:auto}
+  .app{height:auto;grid-template-columns:1fr;grid-template-rows:auto auto 58vh auto;grid-template-areas:"head" "srch" "map" "nav"}
+  .head,.srch,.nav{border-right:0}.nav{overflow:visible}
+  .legend{max-width:100%;right:12px;top:auto;bottom:12px;left:auto;justify-content:flex-end}
+  .legend button,.tools button{min-height:36px;padding:0 9px}
+  .card{bottom:56px;padding:12px 14px}.card .where{font-size:24px}.card .in{grid-template-columns:72px 1fr;gap:10px}.card .ph{width:72px;height:90px}.card .badge{display:none}
+  .tools{top:8px;right:8px}.pbar{top:54px}
+}
+</style>
+  <main class="map" id="map">
+    <div class="load" id="load">Loading the catalog and 3D shop floor…</div>
+    <canvas id="cv" aria-label="3D map of the store"></canvas>
+    <div class="legend" id="legend"></div>
+    <div class="tools" role="group" aria-label="Map view"><button id="v3d" class="on">3D</button><button id="vtop">Top view</button><button id="vreset">Reset</button></div>
+    <div class="pbar" id="pbar" hidden><span id="pbarTxt"></span><button id="pvBack">Back to editor</button><button id="pvLive">Show live map</button></div>
+    <div class="tip" id="tip"></div>
+    <section class="gpop" id="gpop" aria-live="polite">
+      <button class="cx" id="gx" aria-label="Clear selection">×</button>
+      <div class="where" id="gWhere"></div>
+      <div class="row" id="gRow"></div>
+      <div class="mdl" id="gName"></div><div class="meta" id="gMeta"></div><div class="price" id="gPrice"></div>
+      <a class="gbtn" id="gLink" href="#" target="_blank" rel="noopener">View product page ›</a>
+    </section>
+    <section class="card" id="card" aria-live="polite">
+      <button class="cx" id="cardx" aria-label="Clear selection">×</button>
+      <div class="where" id="cWhere"></div>
+      <div class="row" id="cRow"></div>
+      <div class="in"><img class="ph" id="cImg" alt="Product photo">
+        <div><div class="mdl" id="cName"></div><div class="meta" id="cMeta"></div>
+        <a class="lnk" id="cLink" href="#" target="_blank" rel="noopener">View product page ›</a>
+        <div class="badge">3D model on the map is built from this photo</div></div></div>
+    </section>
+  </main>
+</div>
+
+<style>
+.editor{display:grid;height:calc(100vh - var(--top));height:calc(100dvh - var(--top));grid-template-columns:minmax(290px,340px) 1fr}
+.ed-side{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:14px 16px 30px}
+.ed-side h3{font-size:22px;margin:14px 0 6px;line-height:1.1}
+.blk{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:6px}
+.fld{display:block;margin:8px 0}
+.fld span{display:block;font-size:12px;color:var(--mute);margin-bottom:3px}
+.fld input,.fld select,#mapSel,#mapName{width:100%;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 10px;font-size:16px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.aip{display:flex;flex-direction:column;gap:6px}.aip h4{margin:6px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.04em;opacity:.7}
+.aip .kv{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:13px}.aip .kv b{font-weight:600;text-align:right}
+.aip .hr{display:flex;align-items:center;gap:8px;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:6px 8px}.aip .hr span{flex:1}
+.aip .alert{background:color-mix(in srgb,var(--acc) 14%,transparent);border-radius:8px;padding:6px 8px;font-weight:600}
+.inv .row{border:1px solid var(--line);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.inv .row b{font-weight:600}.inv .nums{display:flex;gap:8px;align-items:center}.inv .nums input{width:58px}.inv textarea{width:100%;min-height:120px;font:12px/1.4 ui-monospace,monospace}
+.inv .src{font-size:11px;opacity:.7}.inv .list{display:flex;flex-direction:column;gap:6px;max-height:520px;overflow:auto}
+.row4{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cntl{border:1px solid var(--line,#ddd);border-radius:8px;padding:6px 8px;margin:6px 0;display:flex;flex-direction:column;gap:4px}
+.cntl>b{font-size:12px;text-transform:uppercase;letter-spacing:.04em;opacity:.7}
+.cntl>.b{align-self:flex-start}
+.cnt{display:flex;align-items:center;gap:6px}
+.cnt>span{flex:1;display:flex;align-items:center;gap:6px;min-width:0}
+.cnt>span .lnk{padding:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cnt i{width:10px;height:10px;border-radius:3px;flex:none}
+.cnt input{width:64px}
+.cnt em{font-style:normal;font-size:12px;opacity:.7}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.b{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600;font-size:13px}
+.b.sm{min-height:34px;padding:0 10px;font-size:12px}
+.b.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.b:disabled{opacity:.45;cursor:default}
+.b:not(:disabled):hover{border-color:var(--ink)}
+.ed-status{font-size:12px;color:var(--mute);margin-top:4px}.ed-status.dirty{color:var(--acc);font-weight:600}
+.help{font-size:13px;color:var(--mute);margin:6px 0}
+.sec2{font-size:12px;color:var(--mute);margin:14px 0 4px;font-weight:600}
+.lnk{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 2px;cursor:pointer;font-size:14px;min-height:42px}
+.lnk:hover{color:var(--acc)}
+.face{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0;font-size:13px}
+.face .lnk{border:0;padding:4px 0;min-height:34px;text-align:right;width:auto;color:var(--acc)}
+.ask{background:color-mix(in srgb,var(--acc) 10%,var(--panel));border:1px solid var(--acc);border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;min-height:36px}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.ed-main{display:grid;grid-template-rows:1fr auto;min-height:0;background:var(--scene)}
+.ed-plan{position:relative;min-height:0}
+#plan{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+#plan .g{stroke:var(--line);stroke-width:1}#plan .g1{stroke:color-mix(in srgb,var(--mute) 35%,transparent)}
+#plan .floor{fill:light-dark(#fbfaf7,#232227)}
+#plan .ow{stroke:var(--ink);stroke-width:5;stroke-linecap:round}#plan .ow.on{stroke:var(--acc)}
+#plan .iw{stroke:var(--mute);stroke-linecap:round}#plan .iw.on{stroke:var(--acc)}
+#plan .hit{stroke:transparent;stroke-width:18;cursor:move}
+#plan .vh{fill:var(--panel);stroke:var(--ink);stroke-width:2.5;cursor:grab}#plan .vh.on{fill:var(--acc);stroke:var(--acc)}
+#plan .fx{fill:light-dark(#e3cfae,#5d4d3a);stroke:light-dark(#a88a5c,#8d7556);stroke-width:1.5;cursor:move}#plan .fx.block{fill:light-dark(#cfc7bd,#3d3833)}#plan .fx.on{stroke:var(--acc);stroke-width:3}
+#plan .fxl{font-size:12px;fill:var(--ink);text-anchor:middle;dominant-baseline:middle;pointer-events:none;font-weight:600}
+#plan .hd{fill:var(--acc);stroke:#fff;stroke-width:2;cursor:nwse-resize}
+#plan .dp{fill:color-mix(in srgb,var(--acc) 45%,transparent);stroke:var(--acc);stroke-width:1.5;cursor:move}#plan .dp.on{fill:var(--acc)}
+#plan .dpl{font:700 14px "Barlow Condensed",sans-serif;fill:var(--acc);text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+#plan .dh{fill:#fff;stroke:var(--acc);stroke-width:3;cursor:ew-resize}
+#plan .gap{stroke:light-dark(#fbfaf7,#232227);stroke-width:9;stroke-linecap:butt}
+#plan .swing{fill:none;stroke:var(--acc);stroke-width:1.5;stroke-dasharray:4 3;pointer-events:none}#plan .swing.on{stroke-width:2.5;stroke-dasharray:none}
+#plan .enarrow{fill:var(--acc);pointer-events:none}
+#plan .enl{font:700 14px "Barlow Condensed",sans-serif;fill:var(--acc);text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+#plan .enhit{stroke-width:22}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+#plan .dim{font-size:12px;fill:var(--mute);text-anchor:middle;dominant-baseline:middle;pointer-events:none}
+#plan .sb line{stroke:var(--ink);stroke-width:2}#plan .sb text{font-size:11px;fill:var(--ink);text-anchor:middle}
+.ed-ov{position:absolute;display:flex;gap:6px}
+.ed-ov button{min-height:38px;min-width:38px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600;font-size:13px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.hint{position:absolute;left:12px;bottom:12px;right:140px;font-size:12px;color:var(--mute);pointer-events:none}
+.ed-elev{height:clamp(220px,36vh,340px);background:var(--panel);border-top:1px solid var(--line);display:grid;grid-template-rows:auto 1fr}
+.elev-head{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 0 14px;font-size:13px}
+.elev-head button{width:38px;height:38px;border:0;background:none;font-size:20px;cursor:pointer;color:var(--mute)}
+#elev{width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+#elev .ewall{fill:var(--bg)}
+#elev .band{fill:transparent;cursor:copy}#elev .band.b1{fill:color-mix(in srgb,var(--mute) 7%,transparent)}
+#elev .bl{font:700 15px "Barlow Condensed",sans-serif;fill:var(--ink)}#elev .bl2{font-size:11px;fill:var(--mute)}
+#elev .lb{stroke:var(--ink);stroke-width:2;stroke-dasharray:6 4;cursor:ns-resize}
+#elev .sc rect[data-k^="s:"]{cursor:grab;stroke-width:1.5}#elev .sc.on rect[data-k^="s:"]{stroke-width:3.5;fill-opacity:.28}
+#elev .ic{opacity:.75}
+#elev .stx{font-size:12px;font-weight:600;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--panel);stroke-width:3px}
+#elev .rs{fill:transparent;cursor:ew-resize}#elev .sc.on .rs{fill:color-mix(in srgb,var(--acc) 35%,transparent)}
+#elev .tk{stroke:var(--mute)}#elev .tkl{font-size:11px;fill:var(--mute);text-anchor:middle}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:20;max-width:calc(100% - 32px)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-width:760px){
+  body.ed{overflow:auto}
+  .editor{height:auto;grid-template-columns:1fr}
+  .ed-main{order:-1;grid-template-rows:62vh auto}
+  .ed-side{border-right:0;overflow:visible}
+  .hint{display:none}
+}
+</style>
+<section class="editor" id="editorView" hidden>
+  <aside class="ed-side">
+    <div class="blk" id="staffBlk">
+      <form id="staffForm" class="staff"><label class="fld"><span>Staff code (needed to save)</span><input id="staffCode" type="password" autocomplete="current-password"></label><button class="b pri" type="submit">Unlock</button></form>
+      <div id="staffOk" class="help" hidden>Unlocked for this browser tab. <button type="button" class="b sm" id="staffLock">Lock</button></div>
+    </div>
+    <div class="blk" id="aiBlk" hidden></div>
+    <div class="blk" id="invBlk" hidden></div>
+    <div class="blk">
+      <label class="fld"><span>Map</span><select id="mapSel" aria-label="Choose a map"></select></label>
+      <label class="fld"><span>Name</span><input id="mapName" type="text" maxlength="80"></label>
+      <div class="ed-status" id="edStatus"></div>
+      <div class="btns"><button class="b pri" id="btnSave">Save</button><button class="b" id="btnLive">Use in store finder</button><button class="b" id="btnPreview">Preview in 3D</button></div>
+      <div class="btns"><button class="b sm" id="btnNew">New blank map</button><button class="b sm" id="btnTpl">New from current store</button><button class="b sm" id="btnDup">Duplicate</button><button class="b sm" id="btnDel">Delete</button></div>
+      <div class="ask" id="ask" hidden><div id="askMsg"></div><div class="btns"><button class="b pri sm" id="askYes">Discard changes</button><button class="b sm" id="askNo">Cancel</button></div></div>
+    </div>
+    <div class="blk">
+      <div class="btns"><button class="b sm" id="addDoor">+ Entrance</button><button class="b sm" id="addIsland">+ Island</button><button class="b sm" id="addBlock">+ Counter</button><button class="b sm" id="addWall">+ Inner wall</button></div>
+      <div class="btns"><button class="b sm" id="btnUndo">Undo</button><button class="b sm" id="btnRedo">Redo</button><label class="chk"><input type="checkbox" id="snap" checked> Snap to 5 cm</label></div>
+    </div>
+    <div id="insp"></div>
+  </aside>
+  <div class="ed-main">
+    <div class="ed-plan">
+      <svg id="plan" aria-label="Floor plan editor"></svg>
+      <div class="ed-ov" style="right:12px;bottom:12px"><button id="zOut" aria-label="Zoom out">−</button><button id="zIn" aria-label="Zoom in">+</button><button id="zFit">Fit</button></div>
+      <div class="hint" id="hint"></div>
+    </div>
+    <div class="ed-elev" id="elevWrap" hidden>
+      <div class="elev-head"><b id="elevTitle"></b><button id="elevClose" aria-label="Close wall view">×</button></div>
+      <svg id="elev" aria-label="Wall elevation editor"></svg>
+    </div>
+  </div>
+</section>
+<style>
+.fab{position:fixed;right:20px;bottom:20px;z-index:15;display:flex;align-items:center;gap:10px;min-height:56px;padding:0 22px 0 18px;border-radius:28px;border:0;background:var(--acc);color:#fff;font-weight:600;font-size:15px;cursor:pointer;box-shadow:0 10px 28px rgba(224,70,26,.35)}
+.fab svg{width:24px;height:24px}
+.asst{position:fixed;z-index:16;right:16px;bottom:16px;top:calc(var(--top) + 16px);width:min(410px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.22);display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
+.asst-head{display:flex;align-items:center;gap:10px;padding:12px 10px 10px 16px;border-bottom:1px solid var(--line)}
+.asst-head h2{margin:0;font-size:22px;line-height:1.1}
+.asst-head small{display:block;color:var(--mute);font-size:12px}
+.asst-head .sp{flex:1}
+.asst-head button{min-width:40px;height:40px;border:0;background:none;cursor:pointer;color:var(--mute);font-size:13px;font-weight:600;border-radius:8px}
+.asst-head button:hover{background:var(--hov)}
+.asst-log{overflow-y:auto;padding:14px 14px 6px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+.msg{max-width:86%;padding:10px 13px;border-radius:16px;font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.ai{background:var(--bg);border-bottom-left-radius:5px;align-self:flex-start}
+.msg.me{background:var(--acc);color:#fff;border-bottom-right-radius:5px;align-self:flex-end}
+.typing{display:flex;gap:5px;padding:14px 16px}.typing i{width:7px;height:7px;border-radius:50%;background:var(--mute);animation:bl 1s infinite}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes bl{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:38px;padding:0 12px;border-radius:19px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:13px;font-weight:500}
+.chips button:hover{border-color:var(--acc);color:var(--acc)}
+.cards{display:grid;gap:8px}
+.pc{display:grid;grid-template-columns:72px 1fr;gap:10px;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--panel)}
+.pc img{width:72px;height:88px;object-fit:contain;background:#fff;border-radius:8px}
+.pcb b{display:block;font-size:14px;font-weight:600;line-height:1.3}
+.pp{display:block;font-size:14px;margin-top:2px}
+.pw{display:block;font:700 15px "Barlow Condensed",sans-serif;margin-top:2px}.pw.on{color:var(--acc)}.pw.off{color:var(--mute)}
+.pcbtn{display:flex;gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap}
+.pcbtn button{min-height:34px;padding:0 12px;border-radius:8px;border:0;background:var(--ink);color:var(--panel);font-weight:600;font-size:13px;cursor:pointer}
+.pcbtn a{font-size:13px;color:var(--acc);font-weight:600;min-height:34px;display:inline-flex;align-items:center}
+.asst-foot{border-top:1px solid var(--line);padding:8px 10px 10px}
+.asst-state{font-size:12px;color:var(--mute);min-height:18px;padding:0 4px 4px}.asst-state.live{color:var(--acc);font-weight:600}.asst-state.warn{color:#c0392b}.asst-state.busy{color:var(--ink)}
+.asst-form{display:flex;gap:6px;align-items:flex-end}
+.asst-form textarea{flex:1;resize:none;min-height:46px;max-height:120px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:11px 12px;font-size:16px;line-height:1.35}
+.asst-form textarea:focus{outline:none;border-color:var(--acc)}
+.ibtn{flex:none;width:46px;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--panel);cursor:pointer;display:grid;place-items:center}
+.ibtn svg{width:22px;height:22px}
+.ibtn.send{background:var(--acc);border-color:var(--acc);color:#fff}
+.ibtn:disabled{opacity:.4;cursor:default}
+.ibtn.mic.on{background:var(--acc);border-color:var(--acc);color:#fff;animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(224,70,26,.5)}100%{box-shadow:0 0 0 14px rgba(224,70,26,0)}}
+.staff{display:flex;gap:8px;align-items:flex-end}.staff .fld{flex:1;margin:0}
+@media(max-width:600px){.asst{inset:auto 0 0 0;top:auto;height:86dvh;width:100%;border-radius:18px 18px 0 0}.fab{right:12px;bottom:12px}}
+</style>
+<button class="fab" id="asstFab" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Ask our assistant</button>
+<section class="asst" id="asst" hidden aria-label="Shopping assistant">
+  <header class="asst-head"><div><h2>Shopping assistant</h2><small id="asstMode">AI assistant · text and voice</small></div><span class="sp"></span>
+    <button type="button" id="asstStaff" title="Ask a member of staff to come over">Call staff</button><button type="button" id="asstReset" title="Start a new conversation">New chat</button><button type="button" id="asstClose" aria-label="Close assistant">✕</button></header>
+  <div class="asst-log" id="asstLog" aria-live="polite"></div>
+  <div class="asst-foot">
+    <div class="asst-state" id="asstState"></div>
+    <form class="asst-form" id="asstForm">
+      <textarea id="asstInput" rows="1" placeholder="Ask about a guitar, budget or style…" aria-label="Message the assistant" maxlength="300"></textarea>
+      <button type="button" class="ibtn mic" id="asstMic" aria-pressed="false" aria-label="Talk to the assistant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <button type="submit" class="ibtn send" id="asstSend" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+  </div>
+</section>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="js/core.js"></script>
+<script src="js/guitar3d.js"></script>
+<script src="js/finder.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/assistant.js"></script>
+<script src="js/staffpanel.js"></script>
+<script src="js/inventory.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+let current='finder',previewing=false;
+function staffOn(){return !!SM.store.code()||/^#(editor|staff)$/.test(location.hash)}
+function show(v){if(v==='editor'&&!staffOn())v='finder';current=v;$('tabEditor').hidden=!staffOn();$('asstFab').hidden=v!=='finder'||!$('asst').hidden;if(v!=='finder')$('asst').hidden=true;$('finderView').hidden=v!=='finder';$('editorView').hidden=v!=='editor';document.body.classList.toggle('ed',v==='editor');
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
+  if(v==='editor'){if(location.hash!=='#editor')history.replaceState(null,'','#editor');SM.editor.show()}
+  else{if(location.hash==='#editor')history.replaceState(null,'',location.pathname+location.search);requestAnimationFrame(()=>SM.finder.resize&&SM.finder.resize())}}
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.view==='finder'&&previewing){}show(b.dataset.view)};
+function showLive(){previewing=false;$('pbar').hidden=true;SM.finder.setLayout(SM.store.liveLayout(),SM.store.liveName())}
+SM.app={preview(L,name){previewing=true;$('pbarTxt').textContent='Previewing “'+name+'” — not the live map';$('pbar').hidden=false;show('finder');SM.finder.setLayout(L,name+' (preview)')}};
+$('pvBack').onclick=()=>show('editor');
+$('pvLive').onclick=showLive;
+function liveLabel(){$('liveName').textContent=staffOn()?'Live map: '+SM.store.liveName():''}
+SM.store.onChange(()=>{liveLabel();if(!previewing)showLive()});
+addEventListener('hashchange',()=>{if(/^#(editor|staff)$/.test(location.hash)&&current!=='editor')show('editor')});
+(SM.finder.ready||Promise.resolve()).then(()=>{if(!previewing)showLive();liveLabel()});
+SM.store.init();
+if(/^#(editor|staff)$/.test(location.hash))show('editor');else show('finder');
+function staffUi(){const ok=!!SM.store.code();$('staffForm').hidden=ok;$('staffOk').hidden=!ok}
+staffUi();
+$('staffForm').onsubmit=async e=>{e.preventDefault();const c=$('staffCode').value.trim();if(!c)return;const ok=await SM.store.checkCode(c);$('staffCode').value='';staffUi();if(!ok){$('staffCode').placeholder='Wrong code, try again';$('staffCode').focus()}};
+$('staffLock').onclick=()=>{SM.store.setCode('');staffUi()};
+}
+</script>
+</body>
+</html>

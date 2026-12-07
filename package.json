@@ -1,0 +1,23 @@
+{
+  "name": "instore-assistant",
+  "version": "1.0.0",
+  "description": "In-store guitar finder with 3D map and AI shopping assistant (text + voice)",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "dev": "node --env-file-if-exists=.env --watch server/index.js",
+    "import-stock": "node scripts/import-stock.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "openai": "^7.71.0"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}
